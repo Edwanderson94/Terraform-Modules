@@ -13,3 +13,11 @@
 - Tags históricas não devem ser recriadas, movidas ou apagadas.
 - O job de publicação deve rejeitar tag existente, versão inválida e divergência entre `master` e o merge commit.
 - O job publicado no workflow é acionado somente por merge de `release/X.Y.Z` em `master`; uma PR para `release/*` não possui permissão de escrita nem executa publicação.
+
+## Política SemVer e Conventional Commits
+
+- A versão é global para o repositório; branches usam `release/X.Y.Z` e tags usam `vX.Y.Z`.
+- O título de cada PR deve seguir Conventional Commits, conforme check no workflow GitFlow.
+- A versão da release é decidida considerando o conjunto de mudanças acumuladas desde a última release: `fix`, documentação, manutenção e mudanças compatíveis normalmente recebem PATCH; nova funcionalidade compatível recebe MINOR; mudança incompatível recebe MAJOR e deve ser identificada com `!` ou `BREAKING CHANGE:` nos metadados da mudança.
+- O workflow valida que o nome da branch de release contém SemVer estável estrito (sem zeros à esquerda, sufixos ou versão incompleta) e que a versão é maior que a última tag SemVer publicada.
+- A validação impede repetição ou retrocesso. A seleção entre PATCH, MINOR e MAJOR é uma decisão de release baseada no conjunto de mudanças e deve ser revisada na PR de promoção; o check não tenta inferi-la a partir de uma única PR, pois uma release pode acumular várias PRs.
