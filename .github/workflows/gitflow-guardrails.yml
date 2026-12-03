@@ -72,13 +72,61 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Keep this check limited to the PR title; the release publication
-          # workflow will validate the complete commit range separately.
           conventional_commit_regex='^(feat|fix|docs|chore|refactor|test|ci|build|perf|revert)(\([^)]*\))?!?:[[:space:]].+'
           if [[ ! "$PR_TITLE" =~ $conventional_commit_regex ]]; then
             echo "PR title must follow Conventional Commits." >&2
             exit 1
           fi
+
+  validate-release-version:
+    name: Validate release version
+    if: >-
+      github.event.pull_request.base.ref == 'master' &&
+      startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository history and tags
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate release SemVer
+        env:
+          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          semver_regex='^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$RELEASE_BRANCH" =~ $semver_regex ]]; then
+            echo "Release branch must use release/X.Y.Z." >&2
+            exit 1
+          fi
+          proposed="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+
+          git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname > /tmp/semver-tags.txt
+          latest=""
+          while IFS= read -r candidate; do
+            if [[ "$candidate" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              latest="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+              break
+            fi
+          done < /tmp/semver-tags.txt
+
+          if [[ -z "$latest" ]]; then
+            echo "No published SemVer tag was found; cannot calculate next release." >&2
+            exit 1
+          fi
+          IFS=. read -r latest_major latest_minor latest_patch <<< "$latest"
+          IFS=. read -r proposed_major proposed_minor proposed_patch <<< "$proposed"
+          if (( proposed_major < latest_major )) ||
+             (( proposed_major == latest_major && proposed_minor < latest_minor )) ||
+             (( proposed_major == latest_major && proposed_minor == latest_minor && proposed_patch <= latest_patch )); then
+            echo "Release branch proposes $proposed, which must be greater than the latest published version v$latest." >&2
+            exit 1
+          fi
+          echo "Release version accepted: v$proposed (greater than latest v$latest)."
 
   publish-release:
     name: Publish release
