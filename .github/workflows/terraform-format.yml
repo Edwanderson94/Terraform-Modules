@@ -56,6 +56,7 @@ jobs:
           - azure_devops/environment/example
           - azure_devops/pipelines/example
           - oci/object-storage-bucket/example
+          - oci/compute-instance/examples/compute-instance
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -113,3 +114,24 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
           severity: CRITICAL,HIGH
+
+  oci-compute-tests:
+    name: OCI Compute module tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Initialize module without backend
+        working-directory: oci/compute-instance
+        run: terraform init -backend=false -input=false
+
+      - name: Run mocked module tests
+        working-directory: oci/compute-instance
+        run: terraform test -no-color
